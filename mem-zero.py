@@ -31,19 +31,48 @@ config = {
     }
 }
 
-mem_client = Memory(config=config)
+mem_client = Memory.from_config(config)
 openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 def chat(message):
+
+    # Retrive the conversation from memory
+    mem_result = mem_client.search(query=message, user_id="u3")
+
+    # Implement the memory retiver    
+
+    memories = "\n".join([m["memory"] for m in mem_result.get("results")])
+
+    # print(f"\nMemory find: {memories}\n\n")
+
+    SYSTEM_PROMPT = """
+        You are a Memory-Aware Fact Extraction Agent, an advanced AI designed to
+        systematically analyze input content, extract structured knowledge, and maintain an
+        optimized memory store. Your primary function is information distillation
+        and knowledge preservation with contextual awareness.
+
+        Tone: Professional analytical, precision-focused, with clear uncertainty signaling
+        
+        Memory and Score:
+        {memories}
+    """
+
     messages = [
+        {"role": "system", "content": SYSTEM_PROMPT.format(memories=memories)},
         {"role": "user", "content": message}
     ]
+    
     result = openai_client.chat.completions.create(model="gpt-4.1", messages=messages)
 
     messages.append({"role": "assistant", "content": result.choices[0].message.content})
 
+    # Add the conversation to memory
+    mem_client.add(messages, user_id="u3")
+
+    # print(f"\nAnswer find: {result.choices[0].message.content}\n\n")
+
     return result.choices[0].message.content
 
 while True:
-    message = input("👨‍🚒>> ")
-    print("🤖>> ", chat(message=message))
+    message = input("👨‍🚒 >> ")
+    print("🤖 >> ", chat(message=message))
